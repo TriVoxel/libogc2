@@ -37,6 +37,7 @@ export LIBASNDDIR	:= $(BASEDIR)/libasnd
 export LIBAESNDDIR	:= $(BASEDIR)/libaesnd
 export LIBISODIR	:= $(BASEDIR)/libiso9660
 export LIBWIIKEYB	:= $(BASEDIR)/libwiikeyboard
+export LIBEXT2DIR	:= $(BASEDIR)/libext2
 export BUILD		:=	$(BASEDIR)/build
 export DEPS			:=	$(BASEDIR)/deps
 export LIBS			:=	$(BASEDIR)/lib
@@ -68,6 +69,7 @@ ASNDLIB		:= $(LIBDIR)/libasnd
 AESNDLIB	:= $(LIBDIR)/libaesnd
 ISOLIB		:= $(LIBDIR)/libiso9660
 WIIKEYBLIB	:= $(LIBDIR)/libwiikeyboard
+EXT2LIB		:= $(LIBDIR)/libext2
 
 #---------------------------------------------------------------------------------
 DEFINCS		:= -I$(BASEDIR) -I$(INCDIR)
@@ -116,7 +118,8 @@ VPATH :=	$(LWIPDIR)				\
 			$(LIBASNDDIR)		\
 			$(LIBAESNDDIR)		\
 			$(LIBISODIR)		\
-			$(LIBWIIKEYB)
+			$(LIBWIIKEYB)		\
+			$(LIBEXT2DIR)
 
 
 #---------------------------------------------------------------------------------
@@ -185,6 +188,7 @@ wii: include/ogc/libversion.h
 #---------------------------------------------------------------------------------
 	@[ -d $(LIBS)/wii ] || mkdir -p $(LIBS)/wii
 	@[ -d $(DEPS)/wii ] || mkdir -p $(DEPS)/wii
+	@[ -d $(DEPS)/wii/ext2fs ] || mkdir -p $(DEPS)/wii/ext2fs
 	@[ -d $(BUILD)/wii ] || mkdir -p $(BUILD)/wii
 	@$(MAKE) PLATFORM=wii libs -C $(BUILD)/wii -f $(CURDIR)/Makefile
 
@@ -193,6 +197,7 @@ cube: include/ogc/libversion.h
 #---------------------------------------------------------------------------------
 	@[ -d $(LIBS)/cube ] || mkdir -p $(LIBS)/cube
 	@[ -d $(DEPS)/cube ] || mkdir -p $(DEPS)/cube
+	@[ -d $(DEPS)/cube/ext2fs ] || mkdir -p $(DEPS)/cube/ext2fs
 	@[ -d $(BUILD)/cube ] || mkdir -p $(BUILD)/cube
 	@$(MAKE) PLATFORM=cube libs -C $(BUILD)/cube -f $(CURDIR)/Makefile
 
@@ -255,6 +260,111 @@ $(ISOLIB).a: $(ISOLIBOBJ)
 #---------------------------------------------------------------------------------
 $(WIIKEYBLIB).a: $(WIIKEYBLIBOBJ)
 #---------------------------------------------------------------------------------
+# libext2 — compiled directly here (same as all other sub-libraries) so that
+# base_rules, VPATH and the deps mechanism work correctly.  The ext2fs sources
+# live two levels deep and need their own CFLAGS, so we list them explicitly
+# with a static-pattern rule rather than relying on VPATH.
+#---------------------------------------------------------------------------------
+EXT2_DRIVER_SRC := \
+	$(LIBEXT2DIR)/disc_io_manager.c \
+	$(LIBEXT2DIR)/libext2_devoptab.c
+
+EXT2FS_SRC := \
+	$(LIBEXT2DIR)/ext2fs/alloc.c \
+	$(LIBEXT2DIR)/ext2fs/alloc_sb.c \
+	$(LIBEXT2DIR)/ext2fs/alloc_stats.c \
+	$(LIBEXT2DIR)/ext2fs/alloc_tables.c \
+	$(LIBEXT2DIR)/ext2fs/bitops.c \
+	$(LIBEXT2DIR)/ext2fs/bitmaps.c \
+	$(LIBEXT2DIR)/ext2fs/block.c \
+	$(LIBEXT2DIR)/ext2fs/blknum.c \
+	$(LIBEXT2DIR)/ext2fs/bmap.c \
+	$(LIBEXT2DIR)/ext2fs/check_desc.c \
+	$(LIBEXT2DIR)/ext2fs/closefs.c \
+	$(LIBEXT2DIR)/ext2fs/crc16.c \
+	$(LIBEXT2DIR)/ext2fs/crc32c.c \
+	$(LIBEXT2DIR)/ext2fs/csum.c \
+	$(LIBEXT2DIR)/ext2fs/dir_iterate.c \
+	$(LIBEXT2DIR)/ext2fs/dirblock.c \
+	$(LIBEXT2DIR)/ext2fs/dirhash.c \
+	$(LIBEXT2DIR)/ext2fs/expanddir.c \
+	$(LIBEXT2DIR)/ext2fs/ext_attr.c \
+	$(LIBEXT2DIR)/ext2fs/extent.c \
+	$(LIBEXT2DIR)/ext2fs/fallocate.c \
+	$(LIBEXT2DIR)/ext2fs/fileio.c \
+	$(LIBEXT2DIR)/ext2fs/freefs.c \
+	$(LIBEXT2DIR)/ext2fs/gen_bitmap.c \
+	$(LIBEXT2DIR)/ext2fs/gen_bitmap64.c \
+	$(LIBEXT2DIR)/ext2fs/getenv.c \
+	$(LIBEXT2DIR)/ext2fs/hashmap.c \
+	$(LIBEXT2DIR)/ext2fs/i_block.c \
+	$(LIBEXT2DIR)/ext2fs/ind_block.c \
+	$(LIBEXT2DIR)/ext2fs/inline_data.c \
+	$(LIBEXT2DIR)/ext2fs/inode.c \
+	$(LIBEXT2DIR)/ext2fs/inode_io.c \
+	$(LIBEXT2DIR)/ext2fs/io_manager.c \
+	$(LIBEXT2DIR)/ext2fs/link.c \
+	$(LIBEXT2DIR)/ext2fs/lookup.c \
+	$(LIBEXT2DIR)/ext2fs/mkdir.c \
+	$(LIBEXT2DIR)/ext2fs/mkjournal.c \
+	$(LIBEXT2DIR)/ext2fs/mmp.c \
+	$(LIBEXT2DIR)/ext2fs/namei.c \
+	$(LIBEXT2DIR)/ext2fs/newdir.c \
+	$(LIBEXT2DIR)/ext2fs/nls_utf8.c \
+	$(LIBEXT2DIR)/ext2fs/openfs.c \
+	$(LIBEXT2DIR)/ext2fs/punch.c \
+	$(LIBEXT2DIR)/ext2fs/read_bb.c \
+	$(LIBEXT2DIR)/ext2fs/rw_bitmaps.c \
+	$(LIBEXT2DIR)/ext2fs/swapfs.c \
+	$(LIBEXT2DIR)/ext2fs/symlink.c \
+	$(LIBEXT2DIR)/ext2fs/unlink.c \
+	$(LIBEXT2DIR)/ext2fs/sha512.c \
+	$(LIBEXT2DIR)/ext2fs/blkmap64_ba.c \
+	$(LIBEXT2DIR)/ext2fs/blkmap64_rb.c \
+	$(LIBEXT2DIR)/ext2fs/rbtree.c \
+	$(LIBEXT2DIR)/ext2fs/get_num_dirs.c \
+	$(LIBEXT2DIR)/ext2fs/valid_blk.c
+
+EXT2ALL_SRC  := $(EXT2_DRIVER_SRC) $(EXT2FS_SRC)
+# inline.o is compiled with special flags (INCLUDE_INLINE_FUNCS) via its own
+# explicit rule below, so it is not in EXT2ALL_SRC but must be in the archive.
+EXT2LIBOBJ   := $(notdir $(EXT2ALL_SRC:.c=.o)) inline.o
+
+# Flags used for every ext2 translation unit.  Must not use the main CFLAGS
+# because those contain -DLIBOGC_INTERNAL and conflicting include paths.
+EXT2CFLAGS := \
+	-O2 -Wall \
+	$(MACHDEP) \
+	-I$(LIBEXT2DIR) \
+	-I$(LIBEXT2DIR)/ext2fs \
+	-I$(INCDIR) \
+	-DHAVE_CONFIG_H \
+	-DWORDS_BIGENDIAN=1 \
+	-DNO_UNIX_IO \
+	-DENABLE_HTREE \
+	-DEXT2_FLAT_INCLUDES \
+	-ffunction-sections \
+	-fdata-sections
+
+# Generate one explicit rule per source file so there is no ambiguity about
+# which source maps to which object (GNU Make allows only one static-pattern
+# rule per target, so we can't use two separate %.o: %.c patterns here).
+define EXT2_compile_rule
+$(notdir $(1:.c=.o)): $(1)
+	@echo $$(notdir $$<)
+	$(CC) $(EXT2CFLAGS) -MMD -MP -MF $(DEPSDIR)/$$(notdir $(1:.c=.d)) -c $$< -o $$@
+endef
+$(foreach src,$(EXT2ALL_SRC),$(eval $(call EXT2_compile_rule,$(src))))
+
+# inline.c must be compiled with INCLUDE_INLINE_FUNCS to emit out-of-line
+# copies of ext2fs_get_mem, ext2fs_get_array, etc. (they are _INLINE_ in
+# ext2fs.h and won't be emitted by any other TU).
+inline.o: $(LIBEXT2DIR)/ext2fs/inline.c
+	@echo inline.c
+	$(CC) $(EXT2CFLAGS) -DINCLUDE_INLINE_FUNCS -MMD -MP -MF $(DEPSDIR)/inline.d -c $< -o $@
+
+$(EXT2LIB).a: $(EXT2LIBOBJ)
+#----------------------------------------------------------------------
 $(BTELIB).a: $(BTEOBJ)
 #---------------------------------------------------------------------------------
 $(WIIUSELIB).a: $(WIIUSEOBJ)
@@ -269,6 +379,10 @@ install: wii cube
 	@mkdir -p $(DESTDIR)$(DEVKITPRO)/libogc2/wii/lib
 	@cp -frv include $(DESTDIR)$(DEVKITPRO)/libogc2/gamecube
 	@cp -frv include $(DESTDIR)$(DEVKITPRO)/libogc2/wii
+	@cp -frv $(BASEDIR)/libext2/include/ext2.h \
+		$(DESTDIR)$(DEVKITPRO)/libogc2/gamecube/include/
+	@cp -frv $(BASEDIR)/libext2/include/ext2.h \
+		$(DESTDIR)$(DEVKITPRO)/libogc2/wii/include/
 	@cp -frv lib/cube/*.a $(DESTDIR)$(DEVKITPRO)/libogc2/gamecube/lib
 	@cp -frv lib/wii/*.a $(DESTDIR)$(DEVKITPRO)/libogc2/wii/lib
 	@cp -frv *_license.txt $(DESTDIR)$(DEVKITPRO)/libogc2
@@ -280,7 +394,7 @@ uninstall:
 	@rm -frv $(DESTDIR)$(DEVKITPRO)/libogc2
 
 
-LIBRARIES	:=	$(OGCLIB).a  $(MODLIB).a $(DBLIB).a $(TINYSMBLIB).a $(ASNDLIB).a $(AESNDLIB).a $(ISOLIB).a
+LIBRARIES	:=	$(OGCLIB).a  $(MODLIB).a $(DBLIB).a $(TINYSMBLIB).a $(ASNDLIB).a $(AESNDLIB).a $(ISOLIB).a $(EXT2LIB).a
 
 ifeq ($(PLATFORM),cube)
 LIBRARIES	+=	$(BBALIB).a
